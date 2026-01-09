@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Test de Láminas</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+.hidden{display:none}
+.lamina{max-height:300px;object-fit:contain;margin:auto}
+</style>
+</head>
+
+<body class="bg-slate-100 min-h-screen flex items-center justify-center">
+
+<div class="w-full max-w-md bg-white rounded-2xl shadow-xl p-4 text-center">
+
+<!-- HOME -->
+<div id="home">
+<h1 class="text-2xl font-bold mb-4">Test de Láminas</h1>
+<button class="w-full bg-blue-600 text-white py-3 rounded-xl mb-3" onclick="startArcade()">MODO ARCADE</button>
+<button class="w-full bg-green-600 text-white py-3 rounded-xl mb-3" onclick="showLives()">MODO VIDAS</button>
+<button class="w-full bg-red-600 text-white py-3 rounded-xl mb-3" onclick="showTime()">MODO TIEMPO</button>
+<button class="w-full bg-gray-800 text-white py-2 rounded-xl" onclick="showRecords()">RECORDS</button>
+</div>
+
+<!-- CONFIG VIDAS -->
+<div id="configLives" class="hidden">
+<h2 class="text-xl font-semibold mb-3">Selecciona vidas</h2>
+<select id="livesSelect" class="w-full p-3 rounded-xl border mb-4">
+<option value="1">1 vida</option>
+<option value="3">3 vidas</option>
+<option value="5">5 vidas</option>
+</select>
+<button class="w-full bg-green-600 text-white py-3 rounded-xl mb-2" onclick="startLives()">Comenzar</button>
+<button class="w-full bg-gray-300 py-2 rounded-xl" onclick="goHome()">⬅ Atrás</button>
+</div>
+
+<!-- CONFIG TIEMPO -->
+<div id="configTime" class="hidden">
+<h2 class="text-xl font-semibold mb-3">Tiempo visible</h2>
+<select id="timeSelect" class="w-full p-3 rounded-xl border mb-4">
+<option value="2">2 segundos</option>
+<option value="3">3 segundos</option>
+<option value="5">5 segundos</option>
+</select>
+<button class="w-full bg-red-600 text-white py-3 rounded-xl mb-2" onclick="startTime()">Comenzar</button>
+<button class="w-full bg-gray-300 py-2 rounded-xl" onclick="goHome()">⬅ Atrás</button>
+</div>
+
+<!-- GAME -->
+<div id="game" class="hidden">
+
+<div class="flex justify-between text-sm font-semibold mb-2">
+<span class="text-green-600">🟢 <span id="okSpan">0</span></span>
+<span class="text-red-600">🔴 <span id="failSpan">0</span></span>
+<span id="livesInfo"></span>
+</div>
+
+<img id="img" class="lamina mb-3">
+
+<div id="feedback" class="text-xl font-bold mb-2"></div>
+
+<input id="input" class="w-full p-4 text-xl text-center border rounded-xl mb-3" placeholder="Número o n">
+
+<button class="w-full bg-blue-600 text-white py-3 rounded-xl mb-2" onclick="check()">Comprobar</button>
+<button class="w-full bg-yellow-500 text-white py-2 rounded-xl mb-2" onclick="refreshGame()">🔄 REFRESH</button>
+<button class="w-full bg-gray-700 text-white py-2 rounded-xl" onclick="endGame()">FIN</button>
+</div>
+
+<!-- RESULT -->
+<div id="result" class="hidden">
+<h2 class="text-xl font-bold mb-3">Resultados</h2>
+<p>Aciertos: <span id="rOk"></span></p>
+<p class="mb-4">Fallos: <span id="rFail"></span></p>
+<button class="w-full bg-blue-600 text-white py-3 rounded-xl" onclick="goHome()">Inicio</button>
+</div>
+
+<!-- RECORDS -->
+<div id="records" class="hidden">
+<h2 class="text-xl font-bold mb-3">Records</h2>
+<p>Arcade: <span id="recArcade"></span></p>
+<p>Vidas: <span id="recLives"></span></p>
+<p>Tiempo: <span id="recTime"></span></p>
+<button class="w-full bg-blue-600 text-white py-3 rounded-xl mt-4" onclick="goHome()">⬅ Atrás</button>
+</div>
+
+</div>
+
+<script>
+const valores=[
+12,8,6,29,57,5,3,15,74,2,6,97,45,5,7,16,73,
+"n","n","n","n",26,42,35,96,
+12,12,12,8,8,8,6,6,6,29,29,29,
+57,57,57,5,5,5,3,3,3,15,15,15,
+74,74,74,2,2,2,6,6,6,97,97,97,
+45,45,45,5,5,5,7,7,7,16,16,16,
+73,73,73,26,26,26,42,42,42,35,35,35,
+96,96,96
+];
+
+const respuestas={},laminas=[];
+for(let i=1;i<=88;i++){
+respuestas["Lamina"+i+".jpeg"]=valores[i-1];
+laminas.push("Lamina"+i+".jpeg");
+}
+
+let mode="",lives=0,timeLimit=0,ok=0,fail=0,current="",firstAttempt=true,timer=null;
+
+function show(id){
+["home","configLives","configTime","game","result","records"]
+.forEach(s=>document.getElementById(s).classList.add("hidden"));
+document.getElementById(id).classList.remove("hidden");
+}
+
+function randomLamina(){
+current=laminas[Math.floor(Math.random()*laminas.length)];
+img.src="imagenes/"+current;
+img.classList.remove("hidden");
+firstAttempt=true;
+
+if(mode==="time"){
+clearTimeout(timer);
+timer=setTimeout(()=>img.classList.add("hidden"),timeLimit*1000);
+}
+}
+
+function startArcade(){mode="arcade";startGame();}
+function showLives(){show("configLives");}
+function startLives(){mode="lives";lives=parseInt(livesSelect.value);startGame();}
+function showTime(){show("configTime");}
+function startTime(){mode="time";timeLimit=parseInt(timeSelect.value);startGame();}
+
+function startGame(){
+ok=fail=0;
+feedback.textContent="";
+update();
+randomLamina();
+show("game");
+input.focus();
+}
+
+function refreshGame(){startGame();}
+
+function update(){
+okSpan.textContent=ok;
+failSpan.textContent=fail;
+livesInfo.textContent=lives>0?"❤️ "+lives:"";
+}
+
+function check(){
+const v=input.value.trim().toLowerCase();
+const c=respuestas[current].toString();
+
+if(v===c){
+feedback.textContent="✔ CORRECTO";
+feedback.className="text-green-600 text-xl font-bold mb-2";
+
+if(mode!=="time" || firstAttempt){ ok++; }
+
+setTimeout(()=>{
+feedback.textContent="";
+randomLamina();
+},600);
+
+}else{
+feedback.textContent="✖ INCORRECTO";
+feedback.className="text-red-600 text-xl font-bold mb-2";
+fail++;
+
+if(mode==="lives"){
+lives--;
+if(lives<=0)return endGame();
+}
+
+if(mode==="time"){
+firstAttempt=false;
+clearTimeout(timer);
+img.classList.remove("hidden");
+}
+}
+
+update();
+input.value="";
+input.focus();
+}
+
+function endGame(){
+saveRecord();
+rOk.textContent=ok;
+rFail.textContent=fail;
+show("result");
+}
+
+function saveRecord(){
+const k="record_"+mode;
+const b=parseInt(localStorage.getItem(k)||0);
+if(ok>b)localStorage.setItem(k,ok);
+}
+
+function showRecords(){
+recArcade.textContent=localStorage.getItem("record_arcade")||0;
+recLives.textContent=localStorage.getItem("record_lives")||0;
+recTime.textContent=localStorage.getItem("record_time")||0;
+show("records");
+}
+
+function goHome(){show("home");}
+
+input.addEventListener("keydown",e=>{if(e.key==="Enter")check();});
+</script>
+</body>
+</html>
